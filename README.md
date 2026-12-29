@@ -2,20 +2,24 @@
 
 ## Short Final
 
-Fly a fictional SF-200 jet into Bayport runway 27 from the cockpit. Choose a calm approach, a gusty 12-knot crosswind, a night landing or rain on a wet runway.
+Fly a fictional SF-200 jet into runway 27 from the cockpit. Choose a calm approach, a gusty 12-knot crosswind, a night landing or rain on a wet runway.
 
 **Play offline** — Open [index.html](index.html) on GitHub, click **Download raw file**, then open the downloaded file in Chrome or Edge on a computer. The scenery and engine audio run locally.
 
 ### Interactive cockpit
 
-The photo is embedded in the game. Look through the left windscreen to line up with runway 27. The blue displays show airspeed, radio altitude, vertical speed and attitude. The adjacent maps show heading and distance. The centre screen shows engine speed, flap position and three landing gear indicators.
+The captain's view uses the supplied aerial image for terrain and the airport overview. The runway is aligned to the image. The 3,000 m length, runway number, structures and surrounding scenery are simulated.
+
+- Left display shows speed, height, descent rate and attitude.
+- Click the centre display to switch between the airport overview and a moving approach map. The overview marker stays at the near edge until you cross the threshold.
+- Right display shows engine speeds, flaps, landing gear, spoilers and automatic braking.
 
 - Click − or +, scroll over a knob or drag vertically to adjust throttle, pitch, bank and flaps. Pitch and bank are direct game adjustments.
-- Drag either blue flight display to steer. Pull down to raise the nose. Release to stop applying control pressure.
+- Drag the blue attitude display to steer. Pull down to raise the nose. Release to stop applying control pressure.
 - Click GEAR, SPLR or LIGHTS to toggle the landing gear, spoilers or landing lights. The lights illuminate the pavement below 60 metres.
 - Arm AUTO BRK and REVERSE before touchdown for assisted rollout. Reduce thrust to idle for reverse to engage.
 
-Only the labelled panel and blue flight displays respond to pointer input. The overhead switches are part of the photograph.
+The four labelled knobs, five labelled switches, flight display and centre map respond to pointer input. Other panel details are decorative.
 
 ### First landing
 
