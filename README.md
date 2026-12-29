@@ -6,6 +6,17 @@ Fly a fictional SF-200 jet into Bayport runway 27 from the cockpit. Choose a cal
 
 **Play offline** — Open [index.html](index.html) on GitHub, click **Download raw file**, then open the downloaded file in Chrome or Edge on a computer. The scenery and engine audio run locally.
 
+### Interactive cockpit
+
+The photo is embedded in the game. Look through the left windscreen to line up with runway 27. The blue displays show airspeed, radio altitude, vertical speed and attitude. The adjacent maps show heading and distance. The centre screen shows engine speed, flap position and three landing gear indicators.
+
+- Click − or +, scroll over a knob or drag vertically to adjust throttle, pitch, bank and flaps. Pitch and bank are direct game adjustments.
+- Drag either blue flight display to steer. Pull down to raise the nose. Release to stop applying control pressure.
+- Click GEAR, SPLR or LIGHTS to toggle the landing gear, spoilers or landing lights. The lights illuminate the pavement below 60 metres.
+- Arm AUTO BRK and REVERSE before touchdown for assisted rollout. Reduce thrust to idle for reverse to engage.
+
+Only the labelled panel and blue flight displays respond to pointer input. The overhead switches are part of the photograph.
+
 ### First landing
 
 1. Select Calm approach and press Enter. The aircraft starts trimmed at 135 knots with gear down and full flaps. Let it descend.
@@ -40,4 +51,5 @@ Spoilers deploy automatically on touchdown. Reduce throttle below 10% to engage 
 The pink diamonds show lateral and vertical guidance. In crosswind try a heading of 265° to counter drift to the right, then steer straight on rollout.
 
 This game uses simplified flight dynamics and a fictional airport. For entertainment only.
+
 
