@@ -10,18 +10,31 @@ button:hover,select:hover{border-color:#ffd17a}nav{position:absolute;right:2%;to
 h2{margin:0 0 .7cqw;color:#ffc463}b{color:#8be4ff}#guide{width:55%;top:50%}#guide button{float:right}section{display:grid;grid-template-columns:1fr 1fr;line-height:2}
 </style>
 <main><canvas width="1440" height="810"></canvas>
-<nav><select id="weather" aria-label="Approach"><option>Calm approach</option><option>Crosswind · 12 kt</option><option>Night landing</option></select><button id="help">Controls  /  H</button><button id="pause">Pause</button><button id="restart">↻ Retry</button><button id="full" title="Full screen">⛶</button></nav>
+<nav><select id="weather" aria-label="Approach"><option>Calm approach</option><option>Crosswind · 12 kt</option><option>Night landing</option><option>Rain · wet runway</option></select><button id="sound">Sound on</button><button id="help">Controls  /  H</button><button id="pause">Pause</button><button id="restart">↻ Retry</button><button id="full" title="Full screen">⛶</button></nav>
 <article hidden id="result"></article><button id="action">▶ &nbsp; Start approach</button>
 <article id="guide" hidden><button id="closeHelp">Close ×</button><h2>Flight controls</h2>
 <section><div><b>↓ / ↑</b> &nbsp; Nose up / down<br><b>← / →</b> &nbsp; Bank left / right<br><b>A / D</b> &nbsp; Rudder / steering<br><b>W / S</b> &nbsp; Increase / reduce thrust<br><b>F / V</b> &nbsp; Extend / retract flaps</div>
 <div><b>G</b> &nbsp; Landing gear<br><b>B</b> &nbsp; Speed brakes<br><b>Space</b> &nbsp; Hold wheel brakes<br><b>R</b> &nbsp; Hold reverse on ground<br><b>P / Enter</b> &nbsp; Pause / fly</div></section>
 <p>Start trimmed at 135 knots with gear down and full flaps. Keep the pink diamonds centred on the flight display. Tap the arrows for small changes. Bank back to level after turning. In crosswind, steer into the wind to control drift.</p>
-At 30 ft, hold ↓ for about half a second to raise the nose to 4°. Reduce power with S. Aim for the big white blocks. After touchdown, hold Space and R until stopped. This is a simplified game model.</article></main>
+At 30 ft, hold ↓ for about half a second to raise the nose to 4°. Hold S to idle. Reverse unlocks below 10% throttle. Aim for the big white blocks. After touchdown, hold Space and R until stopped. This is a simplified game model.</article></main>
 <script>
 const $=id=>document.getElementById(id),c=document.querySelector('canvas').getContext('2d'),action=$('action'),guide=$('guide'),weather=$('weather'),result=$('result')
 const rad=Math.PI/180,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),round=Math.round
 let state,keys={},x,z,h,v,vs,pitch,bank,hdg,power,gear,flaps,brake,ground,wind,night,impact,offset,touch,elapsed,engine,gain,audio
+let n1,rollRate,pitchRate,yawRate,wheels,flapPos,spoiler,rollout,reverse,rain,calls,voice,muted=false,turbine
+function announce(height){
+ if(!voice)voice=window.speechSynthesis?.getVoices().find(v=>v.localService&&/^en/i.test(v.lang))
+ if(!muted&&voice){
+ const call=new SpeechSynthesisUtterance(String(height))
+ call.voice=voice;call.rate=1.28;call.volume=.75
+ speechSynthesis.cancel();speechSynthesis.speak(call)
+ }
+}
 function reset(){
+ if(voice)speechSynthesis.cancel()
+ calls=[300,200,100,50,40,30,20,10]
+ rain=weather.selectedIndex===3
+ n1=42;rollRate=pitchRate=yawRate=spoiler=rollout=reverse=0;wheels=1;flapPos=3
  impact=offset=touch=0;state='ready';keys={};x=0;z=-2100;h=126;v=135;vs=-3.65;pitch=2;bank=hdg=elapsed=0;power=42;gear=true;flaps=3;brake=ground=false
  night=weather.selectedIndex===2;wind=weather.selectedIndex===1?6.17:0
  result.hidden=guide.hidden=true;action.hidden=false;action.textContent='▶   Start approach';skyPaint()
@@ -32,14 +45,19 @@ function fly(){
  if(!audio&&window.AudioContext){
  audio=new AudioContext();gain=audio.createGain();gain.gain.value=0;gain.connect(audio.destination)
  engine=audio.createOscillator();engine.connect(gain);engine.start()
+ turbine=audio.createOscillator()
+ let mix=audio.createGain();mix.gain.value=.105
+ turbine.connect(mix);mix.connect(gain);turbine.start()
  let buf=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate),data=buf.getChannelData(0)
  for(let i=1;i<data.length;i++)data[i]=data[i-1]*.92+(Math.random()-.5)*.15
  let air=audio.createBufferSource();air.buffer=buf;air.loop=true;air.connect(gain);air.start()
  }
+ voice=window.speechSynthesis?.getVoices().find(v=>v.localService&&/^en/i.test(v.lang))
  audio?.resume();state='live';action.hidden=true
 }
-function pauseGame(){if(state==='live'){state='paused';keys={};action.hidden=false;action.textContent='▶   Resume flight'}else if(state==='paused')fly()}
+function pauseGame(){if(state==='live'){state='paused';if(voice)speechSynthesis.cancel();keys={};action.hidden=false;action.textContent='▶   Resume flight'}else if(state==='paused')fly()}
 function help(){if(state==='live')pauseGame();guide.hidden=!guide.hidden}
+$('sound').onclick=()=>{muted=!muted;if(muted&&voice)speechSynthesis.cancel();$('sound').textContent=muted?'Sound off':'Sound on'}
 $('help').onclick=$('closeHelp').onclick=help;action.onclick=fly;$('pause').onclick=pauseGame;$('restart').onclick=weather.onchange=reset
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen()
 onblur=()=>{if(state==='live')pauseGame()}
@@ -62,6 +80,7 @@ onkeydown=e=>{
 document.addEventListener('change',()=>weather.blur())
 const held=k=>keys[k]?1:0
 function finish(reason){
+ if(voice)speechSynthesis.cancel()
  dirty=true
  state='end';result.hidden=action.hidden=false;action.textContent='↻   Fly again'
  result.innerHTML=reason?'<h2>Landing missed</h2>'+reason:'<h2>Landing complete · '+Math.max(0,round(100-impact*7-offset*1.6-Math.abs(touch-300)/18))+'/100</h2>Touchdown at '+round(touch)+' m &nbsp; · &nbsp; '+round(impact*197)+' ft/min &nbsp; · &nbsp; '+offset.toFixed(1)+' m off centre<br>Runway remaining &nbsp; '+round(3000-z)+' m'
@@ -71,33 +90,58 @@ function step(dt){
  elapsed+=dt
  let rudder=held('KeyD')-held('KeyA'),roll=held('ArrowRight')-held('ArrowLeft')
  power=clamp(power+dt*30*(held('KeyW')-held('KeyS')),0,100)
+ const smooth=(a,b,t)=>a+(b-a)*(1-Math.exp(-dt/t))
+ n1=smooth(n1,power,power>n1?1.5:1.1)
+ wheels=clamp(wheels+(gear?1:-1)*dt/5,0,1)
+ flapPos+=clamp(flaps-flapPos,-dt*.55,dt*.55)
+ spoiler=smooth(spoiler,+brake,.33)
+ yawRate=smooth(yawRate,rudder*3,.22)
  if(!ground){
- bank=clamp(bank+roll*dt*18,-50,50)
- pitch=clamp(pitch+dt*4*(held('ArrowDown')-held('ArrowUp')),-12,16)
- hdg+=(562*Math.tan(bank*rad)/(v*.514)+rudder*3)*dt
- v=clamp(v+dt*((power-42)*.073-(pitch-2)*.29-(v-135)*.04+(3-flaps)*.38+(!gear)*.55-brake*4),65,260)
- let sink=-3.65+(pitch-2)*1.13+(v-135)*.088-(3-flaps)*.83-12*(1-Math.cos(bank*rad))-Math.max(0,stall()-v)*.64-brake*1.6
- vs+=(sink-vs)*dt*1.65;h+=vs*dt
+ rollRate=smooth(rollRate,roll*18,.27)
+ pitchRate=smooth(pitchRate,4*(held('ArrowDown')-held('ArrowUp')),.18)
+ bank=clamp(bank+rollRate*dt,-50,50)
+ pitch=clamp(pitch+pitchRate*dt,-12,16)
+ // Resolve lift normal to the flight path and thrust along it.
+ const speed=v*.514,q=(v/135)**2,gamma=Math.atan2(vs,speed)
+ const gust=wind?Math.sin(elapsed*1.15)*.20+Math.sin(elapsed*3.33)*.11:0
+ const alpha=pitch-gamma/rad+gust
+ let cl=1+.12*(alpha-5.011)-(3-flapPos)*.088-spoiler*.19
+ if(alpha>12)cl-=.21*(alpha-12)
+ const lift=q*cl*Math.cos(bank*rad)*(1+.033*Math.exp(-h/4))
+ const drag=q*(.44+.16*cl*cl+.09*flapPos+.15*wheels+spoiler*1.9)
+ const thrust=.505+(n1-42)*.039
+ v=clamp(v+dt*(thrust-drag-9.81*Math.sin(gamma))/.514,65,260)
+ vs+=dt*9.81*(lift-Math.cos(gamma))
+ vs=clamp(vs,-45,30)
+ hdg+=(562*Math.tan(bank*rad)/speed+yawRate)*dt
+ h+=vs*dt
+ if(calls.length&&h*3.281<=calls[0])announce(calls.shift())
  }else{
- hdg+=(rudder+roll)*dt*Math.min(10,v*.35);pitch=Math.max(0,pitch-3*dt)
- v=Math.max(0,v-dt*(.65+held('Space')*5+held('KeyR')*3+brake*1.2-power*.025))
+ rollout+=dt
+ reverse=smooth(reverse,held('KeyR')&&power<10?1:0,.9)
+ hdg+=clamp(rudder+roll,-1,1)*dt*Math.min(10,v*.35)
+ pitch=Math.max(0,pitch-dt*(1+2*rollout))
+ const friction=.36+held('Space')*(rain?2.8:4.7)+reverse*2.9*Math.min(1,v/60)
+ v=Math.max(0,v-dt*(friction+(.36+spoiler*1.3)*(v/135)**2-n1*.03))
  }
- z+=Math.cos(hdg*rad)*v*.514*dt;x+=(Math.sin(hdg*rad)*v*.514+(ground?0:wind))*dt
+ const cross=wind?wind+1.15*Math.sin(elapsed*.72)+.4*Math.sin(elapsed*3):0
+ z+=Math.cos(hdg*rad)*v*.514*dt
+ x+=(Math.sin(hdg*rad)*v*.514+(ground?0:cross))*dt
  if(z>3000)return finish('Runway overrun. Reduce thrust and hold Space and R as soon as you touch down.')
  if(h<=0){
  h=0
  if(z<0||Math.abs(x)>30)return finish(z<0?'You landed short. Add power or raise the nose slightly earlier.':'You left the runway. Use small steering corrections to stay on the centreline.')
  if(!ground){
- if(!gear)return finish('Gear up. Press G to lower the wheels before landing.')
+ if(wheels<.999)return finish('Gear up. Press G to lower the wheels before landing.')
  if(Math.abs(bank)>7||Math.abs(hdg)>12)return finish('Straighten up and level the wings before touchdown.')
  if(-vs>3.2||pitch<0||pitch>10||v>160||v<stall())return finish('Touchdown at '+round(-vs*197)+' ft/min and '+round(v)+' kt. Aim for 135 kt and raise the nose gently at 30 ft.')
- impact=-vs;touch=z;offset=Math.abs(x);ground=true;bank=vs=0
+ impact=-vs;touch=z;offset=Math.abs(x);ground=true;bank=vs=0;brake=true
  }
  if(v<.5)finish()
  }
  if(Math.abs(hdg)>65||Math.abs(x)>900||h>600)finish('You flew outside the approach area. Keep heading near 270°.')
 }
-function stall(){return 107+(3-flaps)*10}
+function stall(){return (107+(3-flapPos)*10)/Math.sqrt(Math.cos(bank*rad))}
 function rect(a,b,w,l,col){c.fillStyle=col;c.fillRect(a,b,w,l)}
 function poly(col,...pts){c.beginPath();for(let p of pts)c.lineTo(...p);c.closePath();c.fillStyle=col;c.fill()}
 function line(col,w,...pts){c.beginPath();for(let p of pts)c.lineTo(...p);c.strokeStyle=col;c.lineWidth=w;c.stroke()}
@@ -107,7 +151,91 @@ function grad(a,b,...colors){let g=c.createLinearGradient(0,a,0,b);colors.forEac
 let sky=document.createElement('canvas'),seed
 sky.width=4200;sky.height=1900
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+// Low-resolution fractal cloud field, painted once per approach.
+function clouds(p){
+ const layer=document.createElement('canvas');layer.width=1400;layer.height=230
+ const ctx=layer.getContext('2d'),img=ctx.createImageData(1400,230)
+ const lattice=Float32Array.from({length:65536},rand)
+ function noise(x,y){
+  let a=Math.floor(x),b=Math.floor(y)*256
+  let u=x-a,v=y-Math.floor(y);u=u*u*(3-2*u);v=v*v*(3-2*v)
+  const row=i=>lattice[i+(a&255)]*(1-u)+lattice[i+((a+1)&255)]*u
+  return row(b&65535)*(1-v)+row((b+256)&65535)*v
+ }
+ for(let j=0;j<230;j++)for(let i=0;i<1400;i++){
+  let n=0,k=(j*1400+i)*4,d=230-j
+  for(let o=1;o<=32;o*=2)n+=noise(i*o/68,j*o/18)/o
+  const light=clamp(1.35-n*.7+(img.data[k-5600+3]||0)/1400,0,1)
+  const val=rain?70+light*115:night?18+light*38:112+light*142
+  img.data[k]=val;img.data[k+1]=val+(rain||night?9:-7);img.data[k+2]=val+(rain||night?19:-15)
+  img.data[k+3]=rain?250:clamp((n-.88)*415,0,night?90:178)*Math.min(1,d/18)
+ }
+ ctx.putImageData(img,0,0);p.drawImage(layer,0,310,4200,690)
+}
+function surface(){
+ seed=647
+ for(let b=Math.max(0,Math.floor(z/20)*20);b<Math.min(3000,z+1000);b+=20){
+  seed=647+b*73;plane(-30,b,60,.13,'#10141d88')
+  for(let j=-24;j<=24;j+=6)plane(j,b,.06,20.1,'#16191e77')
+  for(let i=0;i<22;i++){
+   let a=rand()*58-29
+   plane(a,b+rand()*18,.08+rand()*.6,rand()*1.6,rand()>.5?'#ffffff13':'#04071528')
+  }
+ }
+ seed=999
+ for(let i=0;i<320;i++){
+  const a=(rand()*5+2.2)*(i%2?1:-1),b=140+rand()*730
+  if(b+135>z)plane(a,b,rand()*.46+.07,rand()*130+5,'#0c0e141d')
+ }
+}
+function apron(){
+ // Parked twin jets, taxiway boards and lit edge markers.
+ for(let b=2850;b>=50;b-=125){
+  let p=point(-153,b,0)
+  if(p&&p[2]<6&&Math.abs(p[0])<1040){
+   c.save();c.translate(p[0],p[1]);c.scale(p[2],p[2])
+   const paint=night?'#656d7b':'#e3e5df',tail=b%250?'#246196':'#b54531'
+   poly('#14182165',[-24,0],[13,-1],[26,1],[-22,2])
+   rect(-9,-4,1,4,'#16191d');rect(11,-4,1,4,'#16191d')
+   poly(tail,[-17,-5],[-21,-15],[-17,-15],[-9,-6])
+   poly(paint,[-22,-7],[13,-7],[19,-5],[20,-3],[15,-2],[-10,-2])
+   rect(12,-6,4,1.2,'#19304a')
+   for(let j=-11;j<11;j+=1.35)rect(j,-5.7,.69,.88,'#293343')
+   poly('#949da9',[4,-4],[-17,-1],[-20,-2],[-3,-5])
+   rect(-2,-3,6,2.6,tail);dot(4,-1.7,1.3,'#212734');c.restore()
+   lamp(-18-153,b,'#ff5f38',14)
+  }
+ }
+ for(let b=100;b<3000;b+=300){
+  let p=point(42,b,1.8)
+  if(!p||p[2]>23||p[0]>950)continue
+  c.save();c.translate(p[0],p[1]);c.scale(p[2],p[2])
+  rect(-3,0,6,1.55,'#ffbe32');rect(-3,0,2.6,1.55,'#ae241f')
+  label('27',-1.7,1.2,1.13);label('A →',1.3,1.2,1.1,'#151923');c.restore()
+ }
+}
+function weatherFX(){
+ if(rain){
+  rect(0,0,1440,570,grad(0,550,'#b6c1cd33','#adbaca84','#7b929f17'))
+  seed=371
+  for(let i=0;i<530;i++){
+   let a=rand()*1440,b=(rand()*570+elapsed*(160+rand()*240))%570
+   let u=(a-720)*.00055,t=rand()*15+3
+   line('#d6f2ff61',rand()*1.4+.35,[a,b],[a+u*t,b+t])
+  }
+ }else if(!night){
+  let a=1120-hdg*19.55,b=136+pitch*19
+  let g=c.createRadialGradient(a,b,0,a,b,280)
+  g.addColorStop(0,'#ffebaa86');g.addColorStop(1,'#ffcb8300')
+  rect(0,0,1440,585,g)
+ }
+}
+
+let lastSky
 function skyPaint(){
+ const key=night?1:rain?2:0
+ if(lastSky===key)return
+ lastSky=key
  const p=sky.getContext('2d');seed=27
  let g=p.createLinearGradient(0,430,0,1000)
  ;(night?['#02061b','#07122c','#14284b','#4c5170']:['#154076','#407caa','#9ec4d8','#ffcb97']).forEach((s,i)=>g.addColorStop(i/3,s))
@@ -121,6 +249,7 @@ function skyPaint(){
  let glow=p.createRadialGradient(2500,912,14,2500,912,390)
  glow.addColorStop(0,night?'#beceff99':'#ffdf9efc');glow.addColorStop(1,'#ffab6600');p.fillStyle=glow;p.fillRect(2100,500,800,800)
  p.fillStyle='#fffde6';p.beginPath();p.arc(2500,912,22,0,7);p.fill()
+ clouds(p)
  for(let k=0;k<4;k++){
  p.beginPath();p.moveTo(0,1000);let jitter=0
  for(let i=0;i<=4200;i+=3){
@@ -128,10 +257,10 @@ function skyPaint(){
  p.lineTo(i,998-(.22+Math.min(1,Math.abs(i-2100)/430))*(45-10*k+19*Math.sin(i/91+k)+11*Math.cos(i/37+k)+jitter))}
  p.lineTo(4200,1010);p.fillStyle=(night?['#343955','#252a43','#101932','#0b1322']:['#c19d92','#a58d8e','#786f7f','#4d5969'])[k];p.fill()
  }
- g=p.createLinearGradient(0,1000,0,1450);g.addColorStop(0,night?'#172337':'#93aabb');g.addColorStop(1,night?'#040915':'#164064');p.fillStyle=g;p.fillRect(0,1000,4200,900)
+ g=p.createLinearGradient(0,1000,0,1450);g.addColorStop(0,night?'#172337':rain?'#778897':'#93aabb');g.addColorStop(1,night?'#040915':'#164064');p.fillStyle=g;p.fillRect(0,1000,4200,900)
  for(let i=0;i<21000;i++){
  let a=rand()*4200,d=rand()**2*740
- p.fillStyle=Math.abs(a-2500)<rand()*(40+d*.38)?(night?'#b3caff38':'#ffd19b99'):rand()>.5?'#ffffff19':'#07213720'
+ p.fillStyle=Math.abs(a-2500)<rand()*(40+d*.38)?(night||rain?'#b3caff38':'#ffd19b99'):rand()>.5?'#ffffff19':'#07213720'
  p.fillRect(a,1000+d,rand()*(6+d*.13),.6+d*.003)
  }
 }
@@ -162,7 +291,8 @@ function lamp(a,b,color,y=.4){
  dot(p[0],p[1],r*3,color+'36');dot(p[0],p[1],r,color)
 }
 function world(){
- c.save();c.translate(720,224+pitch*19);c.rotate(-bank*rad)
+ c.save();let shake=ground?Math.sin(elapsed*66)*(impact*6*Math.exp(-rollout*4)+v*.012):Math.sin(elapsed*2.2)*(wind?1.6:.32)
+ c.translate(720,224+pitch*19+shake);c.rotate(-bank*rad)
  sn=Math.sin(hdg*rad);cs=Math.cos(hdg*rad)
  c.drawImage(sky,-2100-hdg*19.55,-1000)
  seed=42
@@ -186,8 +316,16 @@ function world(){
  for(let j=-3;j<=3;j++)lamp(a+j*w/7,b,'#ffd188',y*.78)
  if(i===31){lamp(a,b,'#ff3e2b',y+6);rect(u-s,t-6*s,2*s,6*s,'#444')}
  }
+ apron()
+ plane(-36,0,72,3000,'#30333a')
  for(let b=2970;b>=0;b-=30){
- plane(-31,b,62,30.2,night?'#212430':b%60?'#393e46':'#3c4148')
+ plane(-31,b,62,30.2,night?'#212430':rain?'#394653':'#47494c')
+ }
+ surface()
+ for(let b=2970;b>=0;b-=30){
+ if(rain&&b>z){
+ for(let a of [-30,0,30])for(let l=1;l<=4;l++)plane(a-.24,b-l*3,.48,2.8,'#ffeeb82c')
+ }
  for(let a of [-29,28.4])plane(a,b,.6,30.2,'#eee9d9')
  if(b%60===0&&b>140)plane(-.65,b,1.3,31,'#ffffff')
  for(let a of [-30,30])lamp(a,b,b>2400?'#ffcc41':'#fff9dc')
@@ -205,6 +343,11 @@ function world(){
  for(let a=-30;a<=30;a+=3)lamp(a,0,'#51ff92')
  for(let b=-30;b>=-900;b-=30){
  let width=b%150?3:15
+ let post=point(0,b,2),base=point(0,b,-2)
+ if(post&&base&&post[2]<25){
+ line('#373a3c',Math.max(1,.23*post[2]),post,base)
+ line('#3c4045',Math.max(1,.2*post[2]),[post[0]-width*post[2],post[1]],[post[0]+width*post[2],post[1]])
+ }
  for(let a=-width;a<=width;a+=3)lamp(a,b,'#fff4cc',2)
  if(b>=-270){lamp(-12,b,'#ff4328');lamp(12,b,'#ff4328')}
  }
@@ -242,19 +385,34 @@ function cockpit(){
  label(name,a+35,501,12,'#dde0de');rect(a-16,507,102,40,'#0c1115');label(val,a+35,537,28,gold)
  dot(a+111,528,21,'#090f16');dot(a+111,526,17,'#71757a');dot(a+111,526,14,'#3f4650');rect(a+109,512,4,9,'white')
  }
- label('SF–200',275,538,22,'#c4c9cd','center','Arial')
- label(ground?'WOW':gear?'GEAR DN':'GEAR UP',1160,535,18,gear?green:gold)
+ rect(214,504,131,49,'#10171f')
+ label('RADIO ALT',279,519,12,gray)
+ label(alt+' FT',279,545,22,alt<=50?gold:green)
+ for(let i=0;i<3;i++){rect(1121+28*i,498,22,11,'#090f14');rect(1123+28*i,500,18,7,wheels===1?green:wheels>0?gold:'#252733')}
+ for(let i=0;i<4;i++){
+ let a=547+i*155
+ let value=[v/135,heading/360,alt/500,rate/1200][i]
+ c.save();c.translate(a,526);c.rotate(value*2.6)
+ for(let j=0;j<22;j++){c.rotate(Math.PI/11);rect(-1,-17,2,3,'#272c36')}
+ dot(0,0,12,'#414857');rect(-1.5,-12,3,8,'#ece8da');c.restore()
+ }
+ label(ground?'WOW':wheels===1?'GEAR DN':wheels===0?'GEAR UP':'TRANSIT',1160,535,18,wheels===1?green:gold)
  panel(221,597,400,218)
  c.save();c.beginPath();c.rect(299,615,244,183);c.clip();c.translate(421,705);c.rotate(-bank*rad);c.translate(0,pitch*4)
  rect(-300,-300,600,300,grad(-150,0,'#125da9','#58a7dd'));rect(-300,0,600,300,'#885339');rect(-300,-1,600,2,'white')
  for(let n=-30;n<=30;n+=5)if(n){let w=n%10?14:28;rect(-w,-4*n,2*w,1.5,'white');if(w===28)label(Math.abs(n),40,4-4*n,11)}
  c.restore()
+ for(let i=-60;i<=60;i+=10){
+ if(Math.abs(i)===40||Math.abs(i)===50)continue
+ c.save();c.translate(421,705);c.rotate(i*rad);rect(-1,-83,2,i%30?5:10,'white');c.restore()
+ }
+ c.save();c.translate(421,705);c.rotate(-bank*rad);poly(gold,[-6,-70],[0,-78],[6,-70]);c.restore()
  label('LOC',337,611,14,green);label('G/S',421,611,14,green);label('MAN',500,611,14,cyan)
  for(let i=-2;i<=2;i++){dot(421+33*i,782,3,'white');dot(530,705+33*i,3,'white')}
  function diamond(a,b){poly(pink,[a-8,b],[a,b-7],[a+8,b],[a,b+7])}
  if(!ground){diamond(421-clamp(x*1.3,-75,75),782);diamond(530,705+dev)}
  for(let s of [-1,1]){line('#15161b',9,[421+s*81,705],[421+s*36,705],[421+s*36,718]);line(gold,4,[421+s*81,705],[421+s*36,705],[421+s*36,718])}
- dot(421,705,4,gold);rect(388,627,66,21,'#0c2031');label(pitch.toFixed(1)+'°',421,643,15,green)
+ dot(421,705,4,gold);rect(388,648,66,21,'#0c2031');label(pitch.toFixed(1)+'°',421,664,15,green)
  for(let side of [0,1]){
  let a=side?583:260,value=side?alt:round(v),inc=side?50:10
  rect(a-35,616,70,182,'#293643')
@@ -272,23 +430,24 @@ function cockpit(){
  line(gold,3,[795,769],[817,761],[839,769]);rect(815,748,4,36,gold);rect(808,778,18,3,gold)
  rect(786,598,62,27,'#142636');label(heading+'°',817,618,18,green);label('XTK '+Math.abs(x).toFixed(0)+' m '+(x<0?'L':'R'),673,797,14,cyan,'left')
  panel(1013,597,236,218)
- for(let i=0;i<2;i++)dial(1073+i*116,663,48,power/100,'N1',power.toFixed(0)+'%')
- for(let [i,name,val] of [[0,'FLAPS',flaps*10+'°'],[1,'SPOILERS',brake?'OUT':'IN'],[2,'BRAKES',ground&&held('Space')?'ON':'OFF']]){
+ for(let i=0;i<2;i++)dial(1073+i*116,663,48,n1/100,'N1',n1.toFixed(0)+'%')
+ for(let [i,name,val] of [[0,'FLAPS',round(flapPos*10)+'°'],[1,'SPOILERS',brake?'OUT':'IN'],[2,'BRAKES',ground&&held('Space')?'ON':'OFF']]){
  label(name,1031,744+i*25,15,gray,'left');label(val,1230,744+i*25,16,green,'right')
  }
  dial(103,678,71,v/240,'KNOTS',round(v));dial(1350,678,68,.5+vs/20,'V / S',rate)
- label('STANDBY',103,789,13,gray);label(ground&&held('KeyR')?'REV THR':'SF   027',1350,789,15,gold)
+ label('THR '+round(power)+'%',103,789,15,cyan);label(reverse>.1?'REV THR':'SF   027',1350,789,15,gold)
 }
 function draw(){
- world();cockpit()
+ world();weatherFX();cockpit()
+ if(night)rect(0,468,1440,342,'#00153836')
  rect(0,0,1440,120,grad(0,120,'#081523b8','#08152300'))
  poly(gold,[41,53],[59,22],[69,22],[52,53]);poly('white',[57,53],[71,29],[80,44],[72,44],[67,53])
  label('SHORT FINAL',94,50,25,'white','left','Arial');rect(291,29,1,25,'#ffffff77')
  label('BAYPORT   /   RWY 27',312,47,17,'white','left')
- let msg=ground?'HOLD SPACE + R   •   BRAKE':v<stall()+5?'STALL   •   ADD POWER':!gear?'GEAR UP   •   PRESS G':h<9.15?'FLARE   •   NOSE UP TO 4°   /   CUT POWER':Math.abs(x)>15?(x>0?'CORRECT LEFT':'CORRECT RIGHT'):Math.abs(h-(300-z)*.0525)>8?(h>(300-z)*.0525?'HIGH   •   LOWER NOSE':'LOW   •   RAISE NOSE'):'ON GLIDE PATH'
+ let msg=ground?(power>=10?'HOLD S   •   THRUST IDLE':'HOLD SPACE + R   •   BRAKE'):v<stall()+5?'STALL   •   ADD POWER':!gear?'GEAR UP   •   PRESS G':wheels<1?'GEAR IN TRANSIT':h<9.15?'FLARE   •   NOSE UP TO 4°   /   CUT POWER':Math.abs(x)>15?(x>0?'CORRECT LEFT':'CORRECT RIGHT'):Math.abs(h-(300-z)*.0525)>8?(h>(300-z)*.0525?'HIGH   •   LOWER NOSE':'LOW   •   RAISE NOSE'):'ON GLIDE PATH'
  if(state==='live'){rect(509,84,422,38,'#081320cc');label(msg,720,109,16,msg==='ON GLIDE PATH'?green:gold)}
  if(state==='ready'){rect(478,377,484,36,'#0a1926cb');label('↓ ↑  Pitch     ← →  Bank     W S  Thrust     H  Help',720,401,16)}
- if(gain){gain.gain.setTargetAtTime(state==='live'?.065+power*.0008:0,audio.currentTime,.08);engine.frequency.value=38+power*.6}
+ if(gain){gain.gain.setTargetAtTime(state==='live'&&!muted?.044+n1*.0008+reverse*.1+(ground?.1*Math.exp(-rollout*5):0):0,audio.currentTime,.08);engine.frequency.value=37+n1*.62+reverse*32;turbine.frequency.value=220+n1*6+reverse*190}
 }
 let last=performance.now(),dirty=true
 document.addEventListener('click',()=>dirty=true)
@@ -303,3 +462,4 @@ function frame(t){
 }
 reset();requestAnimationFrame(frame)
 </script></html>
+
