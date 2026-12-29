@@ -2,9 +2,23 @@
 
 ## Short Final
 
-Fly a fictional SF-200 jet into runway 27 from the cockpit. Choose a calm approach, a gusty 12-knot crosswind, a night landing or rain on a wet runway.
+Fly a fictional SF-200 jet in free flight, start from the runway or practise landing on runway 27. Choose a calm approach, a gusty 12-knot crosswind, a night landing or rain on a wet runway.
 
 **Play offline** — Open [index.html](index.html) on GitHub, click **Download raw file**, then open the downloaded file in Chrome or Edge on a computer. The scenery and engine audio run locally.
+
+### Modes and cameras
+
+Use the two menus at the top of the screen. Changing the mode or weather starts a new flight. Changing cameras preserves your position, attitude and speed.
+
+| Mode | Starting point |
+| --- | --- |
+| Free flight | Airborne at 180 knots. Fly beyond the airport, explore the coast and return using the gold map line. |
+| Takeoff | On the runway. Hold W to full thrust. At 130 knots hold ↓ until the nose rises, then release. Press G to retract gear and V twice to retract flaps as speed builds. |
+| Landing | Start on final approach. Stop on the runway to receive a score. |
+
+Press **C** to cycle through cockpit, chase, side and front views. Drag to orbit the aircraft in an outside view. Scroll to zoom. Switch views to reset the orbit.
+
+In either free mode, apply opposite bank to roll level after a turn. Watch altitude during turns. You can land and depart again. Retract spoilers with B, release brakes and reverse, then advance thrust. Touching down outside the runway ends the flight. Surrounding terrain is generated, with decorative buildings and a distant mountain backdrop.
 
 ### Interactive cockpit
 
@@ -39,6 +53,7 @@ Spoilers deploy automatically on touchdown. Reduce throttle below 10% to engage 
 
 | Keys | Action |
 | --- | --- |
+| C | Cycle camera views |
 | ↓ / ↑ | Raise / lower nose |
 | ← / → | Bank left / right. Apply opposite input to level out |
 | A / D | Rudder or ground steering |
